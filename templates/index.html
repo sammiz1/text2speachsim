@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Task Processor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            width: 100px;
+        }
+        textarea {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            width: 100%;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+            resize: vertical;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+        }
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            display: none;
+        }
+        .status.processing {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+        }
+        .status.completed {
+            background: #d4edda;
+            border: 1px solid #28a745;
+        }
+        .status.error {
+            background: #f8d7da;
+            border: 1px solid #dc3545;
+        }
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #taskId {
+            font-family: monospace;
+            background: #f8f9fa;
+            padding: 5px 10px;
+            border-radius: 3px;
+            display: inline-block;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔊 AI Text-to-Speech Processor</h1>
+        <p>Enter text and we'll simulate AI-powered text-to-speech conversion.</p>
+        
+        <div>
+            <label for="textInput">Text to convert:</label><br>
+            <textarea id="textInput" rows="6" cols="50" placeholder="Enter your text here for text-to-speech conversion..."></textarea>
+            <br><br>
+            <label>Processing delay (seconds): </label>
+            <input type="number" id="delayInput" value="10" min="1" max="60">
+            <button id="submitBtn" onclick="submitTask()">Convert to Speech</button>
+        </div>
+        
+        <div id="statusBox" class="status">
+            <div id="statusContent"></div>
+            <div id="taskId"></div>
+        </div>
+    </div>
+
+    <script>
+        let pollInterval = null;
+
+        async function submitTask() {
+            const text = document.getElementById('textInput').value;
+            const delay = document.getElementById('delayInput').value;
+            const btn = document.getElementById('submitBtn');
+            const statusBox = document.getElementById('statusBox');
+            const statusContent = document.getElementById('statusContent');
+            const taskIdEl = document.getElementById('taskId');
+            
+            // Validate text input
+            if (!text.trim()) {
+                statusBox.style.display = 'block';
+                statusBox.className = 'status error';
+                statusContent.textContent = 'Please enter some text to convert.';
+                return;
+            }
+            
+            // Reset UI
+            btn.disabled = true;
+            statusBox.style.display = 'block';
+            statusBox.className = 'status processing';
+            statusContent.innerHTML = '<div class="spinner"></div>Submitting TTS task...';
+            taskIdEl.textContent = '';
+            
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        text: text,
+                        delay: parseInt(delay)
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.message || 'Submission failed');
+                }
+                
+                const data = await response.json();
+                const taskId = data.task_id;
+                
+                // Show task ID
+                taskIdEl.textContent = `Task ID: ${taskId}`;
+                statusContent.innerHTML = '<div class="spinner"></div>Converting text to speech...';
+                
+                // Start polling
+                pollStatus(taskId);
+                
+            } catch (error) {
+                statusBox.className = 'status error';
+                statusContent.textContent = `Error: ${error.message}`;
+                btn.disabled = false;
+            }
+        }
+
+        function pollStatus(taskId) {
+            // Clear any existing poll
+            if (pollInterval) clearInterval(pollInterval);
+            
+            pollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/status/${taskId}`);
+                    const data = await response.json();
+                    
+                    const statusBox = document.getElementById('statusBox');
+                    const statusContent = document.getElementById('statusContent');
+                    const btn = document.getElementById('submitBtn');
+                    
+                    if (data.status === 'completed') {
+                        statusBox.className = 'status completed';
+                        let resultHtml = `<strong>✓ Conversion Complete!</strong><br>${data.result}`;
+                        if (data.filename) {
+                            resultHtml += `<br><br><strong>Generated File:</strong> ${data.filename}`;
+                        }
+                        if (data.text_length) {
+                            resultHtml += `<br><strong>Text Length:</strong> ${data.text_length} characters`;
+                        }
+                        statusContent.innerHTML = resultHtml;
+                        clearInterval(pollInterval);
+                        btn.disabled = false;
+                    } else if (data.status === 'error') {
+                        statusBox.className = 'status error';
+                        statusContent.innerHTML = `<strong>✗ Error!</strong><br>${data.result}`;
+                        clearInterval(pollInterval);
+                        btn.disabled = false;
+                    } else if (data.status === 'not_found') {
+                        statusBox.className = 'status error';
+                        statusContent.textContent = 'Task not found';
+                        clearInterval(pollInterval);
+                        btn.disabled = false;
+                    }
+                    // 'processing' - continue polling, no UI change needed
+                    
+                } catch (error) {
+                    console.error('Polling error:', error);
+                }
+            }, 1000); // Poll every 1000ms as per RFC
+        }
+    </script>
+</body>
+</html>
