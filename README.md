@@ -11,9 +11,28 @@ A minimal brokerless asynchronous text-to-speech processing system for Flask, pe
 - **Text-to-speech simulation** - Convert text to dummy audio files
 - **Simulate route for testing** - Built-in AI delay simulation
 
-## Quick Start
+## Installation
 
-### 1. Run the Flask app
+### 1. Create a Virtual Environment
+
+```bash
+# Create virtual environment
+python -m venv env
+
+# Activate on Linux/macOS
+source env/bin/activate
+
+# Activate on Windows
+env\Scripts\activate
+```
+
+### 2. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Run the Flask App
 
 ```bash
 python app.py
@@ -21,7 +40,9 @@ python app.py
 
 The server will start at `http://localhost:5000`
 
-### 2. Open the UI
+## Quick Start
+
+### 1. Open the UI
 
 Navigate to `http://localhost:5000` in your browser
 
